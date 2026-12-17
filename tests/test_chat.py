@@ -288,3 +288,13 @@ async def test_model_digest_never_blocks_and_caches_misses():
     await asyncio.sleep(0)
     assert tag_calls == 1  # TTL 안에서는 없는 모델도 다시 묻지 않는다
     await provider.aclose()
+
+
+async def test_model_digest_treats_untagged_name_as_latest():
+    def handler(request):
+        return httpx.Response(200, json={"models": [{"name": "m:latest", "digest": "abc"}]})
+
+    provider = ollama_with(handler)
+    await provider.refresh_digests()
+    assert provider.model_digest("m") == provider.model_digest("m:latest") == "abc"
+    await provider.aclose()

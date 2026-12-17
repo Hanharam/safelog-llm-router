@@ -145,6 +145,9 @@ class OllamaProvider:
         stale = time.monotonic() - self._digests_at > DIGEST_TTL_S
         if stale and (self._refresh is None or self._refresh.done()):
             self._refresh = asyncio.create_task(self.refresh_digests())
+        # Ollama는 태그 없는 이름을 :latest로 처리한다. 레지스트리 host:port의 콜론은 태그가 아니다.
+        if ":" not in model.rsplit("/", 1)[-1]:
+            model = f"{model}:latest"
         return self._digests.get(model)
 
     async def refresh_digests(self) -> None:
