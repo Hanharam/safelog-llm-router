@@ -1,7 +1,7 @@
 [project]
 name = "llmops"
 version = "0.1.0"
-description = "Add your description here"
+description = "LLM router (Ollama + fallback) and observability MCP server"
 readme = "README.md"
 authors = [
     { name = "Hanharam", email = "hanharamm@naver.com" }
@@ -29,3 +29,11 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.7",
 ]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

@@ -1,2 +1,4 @@
 def main() -> None:
-    print("Hello from llmops!")
+    from .router.app import main as router_main
+
+    router_main()
