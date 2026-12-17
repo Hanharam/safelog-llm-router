@@ -1,7 +1,9 @@
-"""라우터 HTTP 계층 (LiteLLM의 proxy/에 해당). provider 계층 위에 얇게 둔다.
+"""라우터 HTTP 계층. Ollama API와 같은 모양을 내서 클라이언트는 OLLAMA_HOST만 바꿔 붙는다.
 
-오늘 범위: Ollama 형식 /api/chat 중계 + trace 기록, /api/tags 등 통과.
-다음 단계에서 provider 호출 자리에 routing.py(폴백·브레이커·동시성)를 끼운다.
+/api/chat은 Router로 provider를 정해 스트림을 Ollama NDJSON으로 다시 내보낸다. 상류는 늘 스트리밍으로
+받고, 비스트리밍 요청은 여기서 모아 한 번에 응답한다. 요청마다 trace 한 건을 남기며, 클라이언트가
+끊는 경로에서도 남도록 동기로 쓴다. 본문(프롬프트, 이미지, 응답)은 저장하지 않고 길이와 지문만 남긴다.
+/api/tags, /api/version, /api/ps는 Ollama로 그대로 넘긴다.
 """
 
 from __future__ import annotations
@@ -12,8 +14,9 @@ import json
 import re
 import time
 import uuid
-from collections.abc import AsyncGenerator, AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Any
 
@@ -21,10 +24,13 @@ import anyio
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import ValidationError
+from starlette.types import Receive, Scope, Send
 
 from ..config import Settings
 from ..store import Trace, TraceStore
-from .providers import ChatRequest, Chunk, OllamaProvider, Provider, ProviderError
+from .breaker import CircuitBreaker
+from .providers import ChatRequest, Chunk, OllamaProvider, ProviderError
+from .routing import Route, Routed, RouteFailed, RouteLog, Router
 
 NDJSON = "application/x-ndjson"
 _REQUEST_ID = re.compile(r"[A-Za-z0-9._:-]{1,128}")
@@ -78,40 +84,75 @@ def _apply_final(trace: Trace, chunk: Chunk) -> None:
     trace.ollama_eval_ms = chunk.eval_ms
 
 
-async def _close_shielded(upstream: AsyncGenerator[Chunk, None]) -> None:
-    # 클라이언트가 끊어도 상류 스트림을 닫는다. 취소된 범위 안이라 shield가 필요하다.
-    with anyio.CancelScope(shield=True):
-        await upstream.aclose()
+class _ClosingStream(StreamingResponse):
+    """응답이 어떤 경로로 끝나든 on_close를 부르는 스트리밍 응답.
+
+    Starlette는 응답 헤더를 보내다 클라이언트가 끊기면 body를 한 번도 꺼내지 않고 끝낸다.
+    그러면 body 제너레이터의 finally도 돌지 않으므로, 정리는 응답 호출 바깥에서 한다.
+    """
+
+    def __init__(
+        self, content: AsyncIterator[bytes], on_close: Callable[[], Awaitable[None]], **kw
+    ):
+        super().__init__(content, **kw)
+        self._on_close = on_close
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            with anyio.CancelScope(shield=True):
+                await self._on_close()
+
+
+def _status_code(err: ProviderError) -> int:
+    match err.error_class:
+        case "client_error" if err.status_code:
+            return err.status_code
+        case "breaker_open" | "queue_timeout":
+            return 503
+        case _:
+            return 502
 
 
 def create_app(
     settings: Settings | None = None,
-    provider: Provider | None = None,
+    router: Router | None = None,
     store: TraceStore | None = None,
     ollama: OllamaProvider | None = None,
 ) -> FastAPI:
-    """provider는 /api/chat을 처리하고, ollama는 /api/tags 같은 Ollama 전용 경로를 전달한다."""
+    """router는 /api/chat을 처리하고, ollama는 /api/tags 같은 Ollama 전용 경로를 전달한다."""
     settings = settings or Settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        if app.state.provider is None:
+        if app.state.router is None:
             if app.state.ollama is None:
                 app.state.ollama = OllamaProvider(
                     settings.ollama_url, settings.connect_timeout, settings.read_timeout
                 )
-            app.state.provider = app.state.ollama
+            app.state.router = Router(
+                [
+                    Route(
+                        app.state.ollama,
+                        CircuitBreaker(settings.breaker_failures, settings.breaker_cooldown),
+                        max_concurrency=settings.ollama_max_concurrency,
+                        queue_timeout=settings.queue_timeout,
+                    )
+                ]
+            )
         if app.state.store is None:
             app.state.store = TraceStore(settings.db_path)
         if app.state.ollama is not None:
             await app.state.ollama.refresh_digests()
         yield
-        for p in {id(x): x for x in (app.state.provider, app.state.ollama) if x}.values():
+        providers = [*app.state.router.providers, app.state.ollama]
+        for p in {id(x): x for x in providers if x}.values():
             await p.aclose()
         app.state.store.close()
 
     app = FastAPI(title="llm-ops router", lifespan=lifespan)
-    app.state.provider = provider
+    app.state.router = router
     app.state.store = store
     app.state.ollama = ollama
 
@@ -122,7 +163,7 @@ def create_app(
     @app.post("/api/chat")
     async def chat(request: Request) -> Response:
         t0 = time.perf_counter()
-        provider: Provider = app.state.provider
+        router: Router = app.state.router
         store: TraceStore = app.state.store
 
         try:
@@ -139,9 +180,6 @@ def create_app(
             service_id=request.headers.get("x-service-id") or settings.default_service_id,
             endpoint="ollama_chat",
             requested_model=req.model,
-            served_provider=provider.name,
-            served_model=req.model,
-            model_digest=provider.model_digest(req.model),
             prompt_hash=prompt_fingerprint(req),
             message_count=len(req.messages),
             image_count=len(images),
@@ -150,13 +188,9 @@ def create_app(
             stream=req.stream,
             num_ctx=opts.get("num_ctx"),
             num_predict=opts.get("num_predict"),
-            queue_ms=0.0,
         )
-
-        headers = {"X-Trace-Id": trace.trace_id, "X-Router-Provider": provider.name}
-
-        def elapsed_ms() -> float:
-            return (time.perf_counter() - t0) * 1000
+        log = RouteLog()
+        headers = {"X-Trace-Id": trace.trace_id}
 
         def finish(
             status: str, err: ProviderError | None = None, final: Chunk | None = None
@@ -164,62 +198,53 @@ def create_app(
             if final is not None:
                 _apply_final(trace, final)
             trace.status = status
-            trace.total_ms = elapsed_ms()
+            trace.total_ms = (time.perf_counter() - t0) * 1000
+            trace.queue_ms = log.queue_ms
+            trace.attempts = [asdict(a) for a in log.attempts]
             if err is not None:
                 trace.error_class = err.error_class
                 trace.error_detail = err.detail[:500]
-            trace.attempts.append(
-                {
-                    "provider": provider.name,
-                    "result": err.error_class if err else status,
-                    "ms": round(trace.total_ms, 1),
-                }
-            )
             # 취소 경로에서도 반드시 남도록 동기로 쓴다 (로컬 SQLite insert, 1ms 미만).
             store.insert_trace(trace)
 
-        # 첫 조각을 응답 헤더 전에 받아 둔다. 여기가 "첫 바이트 전/후"의 경계이고,
-        # 다음 단계에서 이 앞쪽 실패만 폴백 대상이 된다.
-        upstream = provider.stream_chat(req)
+        # 첫 조각을 응답 헤더 전에 받는다. 이 앞의 실패만 다른 provider로 넘길 수 있다.
         try:
-            first = await anext(upstream)
-        except ProviderError as e:
-            finish("error", e)
-            status = e.status_code if e.error_class == "client_error" and e.status_code else 502
+            routed = await router.open(req, log)
+        except RouteFailed as e:
+            finish("error", e.error)
             return JSONResponse(
-                {"error": e.detail or e.error_class}, status_code=status, headers=headers
+                {"error": e.error.detail or e.error.error_class},
+                status_code=_status_code(e.error),
+                headers=headers,
             )
-        except StopAsyncIteration:
-            err = ProviderError("provider_error", "empty stream")
-            finish("error", err)
-            return JSONResponse({"error": err.detail}, status_code=502, headers=headers)
         except asyncio.CancelledError:
             # 모델 로드·prefill로 첫 조각까지 가장 오래 걸리는 구간이라 여기서 끊기는 일이 많다.
-            await _close_shielded(upstream)
             finish("client_cancelled")
             raise
-        except Exception:
-            await _close_shielded(upstream)
-            finish("error")
-            raise
-        trace.ttft_ms = elapsed_ms()
+        trace.ttft_ms = (time.perf_counter() - t0) * 1000
+        trace.served_provider = routed.provider.name
+        trace.served_model = req.model
+        trace.model_digest = routed.provider.model_digest(req.model)
+        trace.fallback_from = routed.fallback_from
+        headers["X-Router-Provider"] = routed.provider.name
 
         if not req.stream:
-            return await _collect(req, first, upstream, headers, finish)
+            return await _collect(req, routed, headers, finish)
+
+        # body가 시작되지 않고 끝나면 이 값 그대로 남는다.
+        status: str = "client_cancelled"
+        err: ProviderError | None = None
 
         async def body() -> AsyncIterator[bytes]:
-            status, err = "error", None
+            nonlocal status, err
+            status = "error"
             try:
-                chunk = first
-                while True:
+                async for chunk in routed.chunks:
                     if chunk.done:
                         _apply_final(trace, chunk)
                     yield _ndjson(chunk_to_ollama(chunk, req.model))
                     if chunk.done:
                         break
-                    chunk = await anext(upstream)
-                status = "ok"
-            except StopAsyncIteration:
                 status = "ok"
             except ProviderError as e:
                 # 첫 바이트 이후 실패: 폴백하지 않고 스트림 안에 error를 넣어 끝낸다.
@@ -228,28 +253,32 @@ def create_app(
             except (asyncio.CancelledError, GeneratorExit):
                 status = "client_cancelled"
                 raise
-            finally:
-                await _close_shielded(upstream)
-                finish(status, err)
 
-        return StreamingResponse(body(), media_type=NDJSON, headers=headers)
+        stream = body()
+
+        async def on_close() -> None:
+            await stream.aclose()
+            await routed.close()
+            finish(status, err)
+
+        return _ClosingStream(stream, on_close, media_type=NDJSON, headers=headers)
 
     async def _collect(
         req: ChatRequest,
-        first: Chunk,
-        upstream: AsyncGenerator[Chunk, None],
+        routed: Routed,
         headers: dict[str, str],
         finish: Callable[..., None],
     ) -> Response:
-        parts, thinking, chunk = [first.content], [first.thinking], first
+        parts: list[str] = []
+        thinking: list[str] = []
+        chunk: Chunk | None = None
         status, err = "error", None
         try:
-            while not chunk.done:
-                chunk = await anext(upstream)
+            async for chunk in routed.chunks:
                 parts.append(chunk.content)
                 thinking.append(chunk.thinking)
-            status = "ok"
-        except StopAsyncIteration:
+                if chunk.done:
+                    break
             status = "ok"
         except ProviderError as e:
             err = e
@@ -257,13 +286,15 @@ def create_app(
             status = "client_cancelled"
             raise
         finally:
-            await _close_shielded(upstream)
+            with anyio.CancelScope(shield=True):
+                await routed.close()
             if status != "ok":
                 finish(status, err)
         if err is not None:
             return JSONResponse(
                 {"error": err.detail or err.error_class}, status_code=502, headers=headers
             )
+        assert chunk is not None
         out = chunk_to_ollama(chunk, req.model)
         message = dict(out.get("message") or {"role": "assistant"})
         message["content"] = "".join(parts)

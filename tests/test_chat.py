@@ -8,6 +8,7 @@ import pytest
 from llmops.config import Settings
 from llmops.router.app import create_app
 from llmops.router.providers import ChatRequest, MockProvider, OllamaProvider, ProviderError
+from llmops.router.routing import Route, Router
 from llmops.store import TraceStore
 
 REQ = {
@@ -28,8 +29,11 @@ def store():
     s.close()
 
 
-def client_for(provider, store, ollama=None):
-    app = create_app(Settings(), provider=provider, store=store, ollama=ollama)
+def client_for(provider_or_router, store, ollama=None):
+    router = provider_or_router
+    if not isinstance(router, Router):
+        router = Router([Route(provider_or_router)])
+    app = create_app(Settings(), router=router, store=store, ollama=ollama)
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://router")
 
 
@@ -57,9 +61,10 @@ async def test_stream_relay_records_trace(store):
     assert len(t["prompt_hash"]) == 12
     assert t["output_tokens"] == 3 and t["prompt_tokens"] == 10
     assert t["ttft_ms"] is not None and t["total_ms"] >= t["ttft_ms"]
-    assert t["attempts"] == [
-        {"provider": "mock", "result": "ok", "ms": pytest.approx(t["total_ms"], abs=0.1)}
-    ]
+    [a] = t["attempts"]
+    assert a["provider"] == "mock" and a["result"] == "ok"
+    assert 0 <= a["ms"] <= t["total_ms"]
+    assert t["fallback_from"] is None
 
 
 async def test_non_stream_aggregates(store):

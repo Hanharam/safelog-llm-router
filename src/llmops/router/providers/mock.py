@@ -8,7 +8,9 @@ from typing import Literal
 
 from .base import ChatRequest, Chunk, ProviderError
 
-MockMode = Literal["ok", "connect_refused", "disconnect_mid", "http_429", "http_5xx"]
+MockMode = Literal[
+    "ok", "connect_refused", "disconnect_mid", "http_429", "http_5xx", "client_error"
+]
 
 
 class MockProvider:
@@ -34,6 +36,8 @@ class MockProvider:
             raise ProviderError("http_429", "mock: rate limited", status_code=429)
         if self.mode == "http_5xx":
             raise ProviderError("http_5xx", "mock: internal error", status_code=500)
+        if self.mode == "client_error":
+            raise ProviderError("client_error", "mock: model not found", status_code=404)
 
         try:
             for i, tok in enumerate(self.tokens):

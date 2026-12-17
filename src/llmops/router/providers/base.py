@@ -1,7 +1,8 @@
-"""Provider 계층의 공통 타입.
+"""provider 공통 타입.
 
-LiteLLM의 main.py 계층에 해당한다: 공통 요청 → provider 호출 → 공통 조각(Chunk).
-라우팅(폴백·브레이커)과 HTTP 어댑터는 이 계층 위에 얹는다.
+요청은 Ollama /api/chat 모양(ChatRequest)으로 받고, provider는 응답을 provider 중립 조각(Chunk)의
+스트림으로 돌려준다. 실패는 ProviderError 하나로 올리고 종류를 ErrorClass 값으로 나눈다.
+라우터는 이 값으로 폴백 여부와 브레이커 집계를 정하므로, provider는 상류 오류를 반드시 여기로 분류해 올린다.
 """
 
 from __future__ import annotations
@@ -21,6 +22,9 @@ ErrorClass = Literal[
     "http_429",
     "provider_error",  # 스트림 안의 error 필드
     "client_error",  # 4xx: 요청 쪽 잘못, 브레이커에 세지 않음
+    # 라우터가 provider를 부르기 전에 내는 실패. 브레이커에 세지 않는다.
+    "breaker_open",
+    "queue_timeout",
 ]
 
 
