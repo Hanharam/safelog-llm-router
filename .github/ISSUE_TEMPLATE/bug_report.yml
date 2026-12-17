@@ -1,0 +1,50 @@
+name: 버그
+description: 라우터·MCP 서버가 기대와 다르게 동작한다
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: 무슨 일이 있었나
+      description: 실제로 일어난 일과 기대한 일.
+    validations:
+      required: true
+  - type: textarea
+    id: steps-to-repro
+    attributes:
+      label: 재현
+      description: 보낸 요청 그대로와 받은 응답 전체. 키 값은 지운다.
+      placeholder: |
+        1. curl -N http://127.0.0.1:8100/api/chat -d '{"model": "qwen3-vl:4b-instruct", "messages": [...]}'
+        2. 응답: 502 {"error": "connect_refused: ..."}
+        3. 기대: Gemini로 폴백해 200
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 근거
+      description: trace_id, `get_trace` 결과, Ollama 로그, 메모리 추이 등 관련된 것만.
+      render: text
+  - type: textarea
+    id: config
+    attributes:
+      label: 환경
+      description: 커밋, 모델, 바꾼 `LLMOPS_*` 설정. 값이 비밀이면 이름만.
+      placeholder: |
+        commit: abc1234
+        model: qwen3-vl:4b-instruct
+        LLMOPS_OLLAMA_URL=http://127.0.0.1:11434
+  - type: dropdown
+    id: area
+    attributes:
+      label: 영역
+      options:
+        - "중계: /api/chat, /v1/chat/completions, 스트림 변환"
+        - "라우팅: 동시성 제한, 브레이커, 폴백, 재시도"
+        - "provider: Ollama, Gemini 요청·응답 변환"
+        - "저장: traces, resource_samples"
+        - "MCP 서버: 도구, 로그·docker 소스"
+        - "벤치·장애 주입 스크립트"
+        - "모름"

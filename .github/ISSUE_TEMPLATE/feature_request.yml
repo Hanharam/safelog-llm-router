@@ -1,0 +1,60 @@
+name: 기능
+description: 새 동작을 추가한다
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: the-feature
+    attributes:
+      label: 무엇을
+      description: 한두 문장. 구현 방법이 아니라 필요한 동작을 쓴다.
+    validations:
+      required: true
+  - type: textarea
+    id: user-flow
+    attributes:
+      label: 사용 흐름
+      description: |
+        같은 사용자의 같은 작업을 "지금"과 "이후" 두 목록으로 쓴다.
+        - 각 목록 첫 줄에 지금 어디서 막히는지, 이후 무엇이 되는지 한 문장
+        - 단계마다 보낸 요청(메서드, URL, 본문)과 돌아온 것(상태 코드, 에러, 필드)
+        - 내부 함수·파일 이름은 쓰지 않는다
+        - 두 목록은 갈라지는 단계까지 똑같이 맞춘다
+      placeholder: |
+        지금: Ollama가 OOM으로 죽으면 Team10 제보 생성이 실패한다
+
+        1. 백엔드가 POST :8100/api/chat 을 보낸다
+        2. 502 connect_refused 가 돌아오고 제보 화면에 에러가 뜬다
+
+        이후: 같은 요청이 Gemini로 넘어가 제보가 만들어진다
+
+        1. 백엔드가 POST :8100/api/chat 을 보낸다
+        2. 200 NDJSON 스트림, 응답 헤더 X-Router-Provider: gemini
+        3. get_trace 에 fallback_from=ollama 가 남는다
+    validations:
+      required: true
+  - type: textarea
+    id: how-far-you-got
+    attributes:
+      label: 지금 어디까지 되나
+      description: 실제 라우터·Ollama로 "이후" 단계를 돌려 본 명령과 출력. 막힌 단계와 이유까지. 키 값은 지운다.
+  - type: textarea
+    id: done-when
+    attributes:
+      label: 완료 조건
+      description: 테스트로 확인할 동작과 실제 호출로 확인할 것.
+      placeholder: |
+        - [ ] 연결 거부 시 재시도 없이 폴백하는 테스트
+        - [ ] 실제 Ollama를 끄고 호출해 200
+  - type: dropdown
+    id: area
+    attributes:
+      label: 영역
+      options:
+        - "중계: /api/chat, /v1/chat/completions, 스트림 변환"
+        - "라우팅: 동시성 제한, 브레이커, 폴백, 재시도"
+        - "provider: Ollama, Gemini 요청·응답 변환"
+        - "저장: traces, resource_samples"
+        - "MCP 서버: 도구, 로그·docker 소스"
+        - "벤치·장애 주입 스크립트"
+        - "모름"
