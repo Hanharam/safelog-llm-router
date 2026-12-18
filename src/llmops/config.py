@@ -1,3 +1,4 @@
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +17,13 @@ class Settings(BaseSettings):
     queue_timeout: float = 60.0
     breaker_failures: int = 3
     breaker_cooldown: float = 30.0
+
+    # 폴백 Gemini. 키가 없으면 Gemini 후보를 만들지 않는다. 키를 주면 모델도 같이 준다.
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str | None = None
+    # 모델 능력. 처리하지 못하는 기능을 쓰는 요청은 이 후보로 보내지 않는다.
+    gemini_vision: bool = True
+    gemini_json_schema: bool = True
 
     db_path: str = "data/llmops.db"
     default_service_id: str = "team10"

@@ -29,7 +29,7 @@ from starlette.types import Receive, Scope, Send
 from ..config import Settings
 from ..store import Trace, TraceStore
 from .breaker import CircuitBreaker
-from .providers import ChatRequest, Chunk, OllamaProvider, ProviderError
+from .providers import ChatRequest, Chunk, GeminiProvider, OllamaProvider, ProviderError
 from .routing import Route, Routed, RouteFailed, RouteLog, Router
 
 NDJSON = "application/x-ndjson"
@@ -109,10 +109,46 @@ def _status_code(err: ProviderError) -> int:
     match err.error_class:
         case "client_error" if err.status_code:
             return err.status_code
+        case "unsupported":
+            return 400
         case "breaker_open" | "queue_timeout":
             return 503
         case _:
             return 502
+
+
+def default_routes(settings: Settings, ollama: OllamaProvider) -> list[Route]:
+    """Ollama를 먼저, 키가 있으면 Gemini를 다음 후보로 둔다."""
+
+    def breaker() -> CircuitBreaker:
+        return CircuitBreaker(settings.breaker_failures, settings.breaker_cooldown)
+
+    routes = [
+        Route(
+            ollama,
+            breaker(),
+            max_concurrency=settings.ollama_max_concurrency,
+            queue_timeout=settings.queue_timeout,
+        )
+    ]
+    if settings.gemini_api_key is not None:
+        if not settings.gemini_model:
+            raise ValueError("LLMOPS_GEMINI_MODEL is required with LLMOPS_GEMINI_API_KEY")
+        gemini = GeminiProvider(
+            settings.gemini_api_key.get_secret_value(),
+            connect_timeout=settings.connect_timeout,
+            read_timeout=settings.read_timeout,
+        )
+        routes.append(
+            Route(
+                gemini,
+                breaker(),
+                model=settings.gemini_model,
+                vision=settings.gemini_vision,
+                json_schema=settings.gemini_json_schema,
+            )
+        )
+    return routes
 
 
 def create_app(
@@ -131,16 +167,7 @@ def create_app(
                 app.state.ollama = OllamaProvider(
                     settings.ollama_url, settings.connect_timeout, settings.read_timeout
                 )
-            app.state.router = Router(
-                [
-                    Route(
-                        app.state.ollama,
-                        CircuitBreaker(settings.breaker_failures, settings.breaker_cooldown),
-                        max_concurrency=settings.ollama_max_concurrency,
-                        queue_timeout=settings.queue_timeout,
-                    )
-                ]
-            )
+            app.state.router = Router(default_routes(settings, app.state.ollama))
         if app.state.store is None:
             app.state.store = TraceStore(settings.db_path)
         if app.state.ollama is not None:
@@ -223,8 +250,8 @@ def create_app(
             raise
         trace.ttft_ms = (time.perf_counter() - t0) * 1000
         trace.served_provider = routed.provider.name
-        trace.served_model = req.model
-        trace.model_digest = routed.provider.model_digest(req.model)
+        trace.served_model = routed.model
+        trace.model_digest = routed.provider.model_digest(routed.model)
         trace.fallback_from = routed.fallback_from
         headers["X-Router-Provider"] = routed.provider.name
 

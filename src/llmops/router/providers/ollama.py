@@ -10,7 +10,7 @@ from collections.abc import AsyncGenerator
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from .base import ChatRequest, Chunk, ProviderError
+from .base import ChatRequest, Chunk, ProviderError, classify_transport_error
 
 _NS_PER_MS = 1_000_000
 DIGEST_TTL_S = 60.0
@@ -69,18 +69,6 @@ def to_chunk(line: OllamaChatLine) -> Chunk:
         eval_ms=_ms(line.eval_duration) if done else None,
         raw=line,
     )
-
-
-def classify_transport_error(exc: httpx.TransportError) -> ProviderError:
-    # 순서 주의: ConnectTimeout은 TimeoutException이면서 연결 단계 오류다.
-    if isinstance(exc, httpx.ConnectTimeout):
-        return ProviderError("connect_timeout", str(exc))
-    if isinstance(exc, httpx.ConnectError):
-        return ProviderError("connect_refused", str(exc))
-    if isinstance(exc, (httpx.ReadTimeout, httpx.PoolTimeout, httpx.WriteTimeout)):
-        return ProviderError("read_timeout", str(exc))
-    # RemoteProtocolError(peer closed), ReadError 등
-    return ProviderError("server_disconnect", f"{type(exc).__name__}: {exc}")
 
 
 class OllamaProvider:

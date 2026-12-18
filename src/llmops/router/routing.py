@@ -4,6 +4,7 @@
 넘기고, 그 뒤 실패는 받는 쪽에 그대로 올린다. 이미 보낸 출력에 다른 모델 출력이 섞이면 안 되기 때문이다.
 client_error는 요청 쪽 잘못이라 다른 provider로 보내도 같으므로 넘기지 않는다.
 
+요청이 쓰는 기능(이미지, JSON 스키마)을 처리하지 못하는 후보는 부르지 않고 unsupported로 남긴다.
 후보마다 서킷 브레이커와 동시성 제한을 둔다. 자리는 첫 조각이 아니라 스트림이 끝날 때 반환하고,
 브레이커에는 첫 바이트 이후 실패도 센다. 대기 초과는 다음 후보가 있을 때만 적용한다.
 """
@@ -27,9 +28,17 @@ class Route:
     breaker: CircuitBreaker = field(default_factory=CircuitBreaker)
     max_concurrency: int | None = None
     queue_timeout: float = 60.0
+    model: str | None = None  # 이 후보가 처리할 모델. None이면 요청한 모델을 그대로 보낸다
+    vision: bool = True
+    json_schema: bool = True
 
     def __post_init__(self) -> None:
         self.slots = asyncio.Semaphore(self.max_concurrency) if self.max_concurrency else None
+
+    def supports(self, req: ChatRequest) -> bool:
+        return (self.vision or not req.uses_images) and (
+            self.json_schema or not req.uses_json_schema
+        )
 
 
 @dataclass
@@ -63,8 +72,10 @@ class Routed:
         log: RouteLog,
         started: float,
         fallback_from: str | None,
+        model: str,
     ):
         self.provider = route.provider
+        self.model = model
         self.fallback_from = fallback_from
         self._route = route
         self._upstream = upstream
@@ -131,6 +142,11 @@ def _ms_since(t: float) -> float:
     return round((time.perf_counter() - t) * 1000, 1)
 
 
+def _needs(req: ChatRequest) -> str:
+    used = (("images", req.uses_images), ("json schema", req.uses_json_schema))
+    return ", ".join(name for name, on in used if on)
+
+
 def _release(route: Route) -> None:
     if route.slots is not None:
         route.slots.release()
@@ -149,10 +165,17 @@ class Router:
     async def open(self, req: ChatRequest, log: RouteLog) -> Routed:
         """첫 조각을 받은 provider의 스트림을 돌려준다. 모든 후보가 실패하면 RouteFailed."""
         last: ProviderError | None = None
+        supported = [i for i, r in enumerate(self.routes) if r.supports(req)]
         for i, route in enumerate(self.routes):
-            is_last = i == len(self.routes) - 1
             name = route.provider.name
             t = time.perf_counter()
+
+            if i not in supported:
+                log.attempts.append(Attempt(name, "unsupported", 0.0))
+                # 앞 후보의 실제 실패가 더 쓸모 있는 원인이라 덮어쓰지 않는다.
+                last = last or ProviderError("unsupported", f"{name}: request needs {_needs(req)}")
+                continue
+            is_last = i == supported[-1]
 
             if not route.breaker.allow():
                 last = ProviderError("breaker_open", f"{name}: circuit open")
@@ -171,7 +194,8 @@ class Router:
                 log.attempts.append(Attempt(name, last.error_class, _ms_since(t)))
                 continue
 
-            upstream = route.provider.stream_chat(req)
+            model = route.model or req.model
+            upstream = route.provider.stream_chat(req.model_copy(update={"model": model}))
             try:
                 first = await anext(upstream)
             except (ProviderError, StopAsyncIteration) as e:
@@ -185,6 +209,10 @@ class Router:
                     case "client_error":
                         route.breaker.abandon()
                         raise RouteFailed(err) from e
+                    case "unsupported":
+                        route.breaker.abandon()
+                        last = last or err
+                        continue
                     case _:
                         route.breaker.record_failure()
                         last = err
@@ -196,10 +224,10 @@ class Router:
                 log.attempts.append(Attempt(name, "client_cancelled", _ms_since(t)))
                 raise
 
-            first_name = log.attempts[0].provider if log.attempts else name
-            return Routed(
-                route, upstream, first, log, t, first_name if first_name != name else None
-            )
+            # 부르지 않고 건너뛴 후보(unsupported)는 폴백 출발점이 아니다.
+            tried = [a.provider for a in log.attempts if a.result != "unsupported"]
+            fallback_from = tried[0] if tried and tried[0] != name else None
+            return Routed(route, upstream, first, log, t, fallback_from, model)
 
         assert last is not None
         raise RouteFailed(last)

@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import AsyncGenerator
 from typing import Any, Literal, Protocol, runtime_checkable
 
+import httpx
 from pydantic import BaseModel, ConfigDict
 
 # 실패 분류. provider 실패로 세는 것과 세지 않는 것(client_error)을 나눈다.
@@ -25,6 +26,8 @@ ErrorClass = Literal[
     # 라우터가 provider를 부르기 전에 내는 실패. 브레이커에 세지 않는다.
     "breaker_open",
     "queue_timeout",
+    # 요청이 쓰는 기능을 그 후보가 처리하지 못함. 다음 후보로 넘기고 브레이커에 세지 않는다.
+    "unsupported",
 ]
 
 
@@ -34,6 +37,18 @@ class ProviderError(Exception):
         self.error_class = error_class
         self.detail = detail
         self.status_code = status_code
+
+
+def classify_transport_error(exc: httpx.TransportError) -> ProviderError:
+    # 순서 주의: ConnectTimeout은 TimeoutException이면서 연결 단계 오류다.
+    if isinstance(exc, httpx.ConnectTimeout):
+        return ProviderError("connect_timeout", str(exc))
+    if isinstance(exc, httpx.ConnectError):
+        return ProviderError("connect_refused", str(exc))
+    if isinstance(exc, (httpx.ReadTimeout, httpx.PoolTimeout, httpx.WriteTimeout)):
+        return ProviderError("read_timeout", str(exc))
+    # RemoteProtocolError(peer closed), ReadError 등
+    return ProviderError("server_disconnect", f"{type(exc).__name__}: {exc}")
 
 
 class ChatRequest(BaseModel):
