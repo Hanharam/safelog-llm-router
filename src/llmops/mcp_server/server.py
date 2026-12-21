@@ -137,7 +137,12 @@ def create_server(
         service_id: str | None = None,
         limit: int = 50,
     ) -> TraceList:
-        """최근 LLM 호출 trace 목록(최신순). provider는 실제로 응답한 provider."""
+        """최근 LLM 호출 trace를 최신순으로 요약해 나열한다.
+
+        특정 요청이나 실패·폴백된 요청의 trace_id를 찾을 때 먼저 쓴다. 한 건의 시도 순서와 시간
+        분해는 get_trace로, 구간 전체의 추세는 llm_metrics로 본다. provider는 처음 시도한 provider가
+        아니라 실제로 응답한 provider다. since_minutes 안에서 최대 limit건만 돌려준다.
+        """
         with traces_db() as store:
             rows = store.list_traces(
                 limit=limit,
@@ -150,7 +155,12 @@ def create_server(
 
     @mcp.tool(annotations=READ_ONLY)
     def get_trace(trace_id: str) -> TraceRecord:
-        """trace 한 건 전체: provider 시도 순서(attempts), 실패 분류, 대기·TTFT·전체 시간, 토큰."""
+        """trace 한 건의 전체 기록을 돌려준다.
+
+        provider 시도 순서(attempts)와 각 시도의 실패 분류, 대기·TTFT·전체 시간, 토큰이 들어 있다.
+        한 요청이 왜 느렸는지, 왜 폴백됐는지 볼 때 쓴다. trace_id는 list_traces에서 얻는다.
+        없는 trace_id면 오류를 낸다.
+        """
         with traces_db() as store:
             row = store.get_trace(trace_id)
         if row is None:
@@ -159,13 +169,24 @@ def create_server(
 
     @mcp.tool(annotations=READ_ONLY)
     def llm_metrics(since_minutes: float = 60, group_by: GroupBy = "provider") -> Metrics:
-        """구간 집계: 건수, 오류율, 폴백율, p50/p95 total·TTFT, 출력 토큰/초, 토큰 합, 비용."""
+        """최근 since_minutes 구간의 호출을 group_by 기준으로 묶어 집계한다.
+
+        묶음별 건수, 오류율, 폴백율, p50/p95 total·TTFT, 출력 토큰/초, 토큰 합, 비용을 준다.
+        개별 요청이 아니라 추세(느려졌는지, 오류가 늘었는지, provider끼리 어떻게 다른지)를 볼 때
+        쓴다. 실패가 언제 몰렸고 그때 무슨 일이 있었는지는 diagnose로 본다.
+        """
         since = clock() - since_minutes * 60
         return Metrics(since=iso(since), group_by=group_by, groups=aggregate(load(since), group_by))
 
     @mcp.tool(annotations=READ_ONLY)
     async def ollama_status() -> OllamaStatus:
-        """Ollama 버전과 로드된 모델, ollama·llama-server 프로세스 RSS, 라우터의 후보별 브레이커·사용 중 자리."""
+        """지금 이 순간의 Ollama와 라우터 상태를 돌려준다.
+
+        Ollama 버전과 로드된 모델, ollama·llama-server 프로세스 RSS, 라우터의 후보별 브레이커 상태와
+        사용 중인 동시성 자리가 들어 있다. Ollama가 살아 있는지, 모델이 메모리에 올라 있는지,
+        브레이커가 열려 있는지 확인할 때 쓴다. 과거 기록은 없으니 지난 문제는 diagnose나 trace
+        도구로 본다. 닿지 않는 소스는 해당 필드가 null이고 이유가 errors에 남는다.
+        """
         errors: dict[str, str] = {}
         version = loaded = routes = None
         base = settings.ollama_url.rstrip("/")
@@ -191,7 +212,10 @@ def create_server(
 
     @mcp.tool(name="diagnose", annotations=READ_ONLY)
     def diagnose_tool(since_minutes: float = 60, window_seconds: float = 60) -> Diagnosis:
-        """실패 trace를 window_seconds 간격으로 묶고, 묶음마다 근거를 모은다.
+        """실패 trace를 window_seconds 간격으로 묶고, 묶음마다 원인 조사용 근거를 모은다.
+
+        오류나 폴백이 늘었을 때, 그 시각에 무슨 일이 있었는지 조사하려고 쓴다. 한 요청만 볼 때는
+        get_trace, 지표 추세만 볼 때는 llm_metrics가 낫다.
 
         묶음별: error_class 건수, provider별 시도 결과, 폴백으로 살린 요청 수, 브레이커 열림, 대기 초과,
         묶음 전후 window_seconds 안의 Ollama 로그(llama-server 재시작 시각, prompt cache MiB 추이,
