@@ -1,0 +1,198 @@
+{
+  "1": {
+    "n": 20,
+    "ok": 20,
+    "ttft_p50_ms": 311.58487498760223,
+    "ttft_p95_ms": 6114.630332915112,
+    "total_p50_ms": 4362.235417123884,
+    "total_p95_ms": 8272.29499979876,
+    "output_tok_per_s_p50": 28.084001159628304,
+    "queue_p50_ms": null,
+    "queue_p95_ms": null,
+    "served_by": {},
+    "errors": [],
+    "llama_server_peak_rss_mb": 5289.625,
+    "raw": [
+      {
+        "request_id": "08a020dac4fc41ad93c79aebae8097a3",
+        "started": 1797859891.29283,
+        "ok": true,
+        "ttft_ms": 183.58995812013745,
+        "total_ms": 1765.144458040595,
+        "output_tokens": 48,
+        "error": null
+      },
+      {
+        "request_id": "857ee23447ef47c3b0537de8611dbc83",
+        "started": 1797859893.058012,
+        "ok": true,
+        "ttft_ms": 154.1101250331849,
+        "total_ms": 3217.23166690208,
+        "output_tokens": 84,
+        "error": null
+      },
+      {
+        "request_id": "92cdcacf3276428ab983d12dc2770d19",
+        "started": 1797859896.275347,
+        "ok": true,
+        "ttft_ms": 342.8957499563694,
+        "total_ms": 4037.4443330802023,
+        "output_tokens": 92,
+        "error": null
+      },
+      {
+        "request_id": "337cb21fce7c4003a6adcb1693b007eb",
+        "started": 1797859900.312979,
+        "ok": true,
+        "ttft_ms": 262.021292001009,
+        "total_ms": 4553.553125122562,
+        "output_tokens": 120,
+        "error": null
+      },
+      {
+        "request_id": "bfe150828aee4a42b55c2842cf7bd54f",
+        "started": 1797859904.866587,
+        "ok": true,
+        "ttft_ms": 6114.630332915112,
+        "total_ms": 9767.270958051085,
+        "output_tokens": 97,
+        "error": null
+      },
+      {
+        "request_id": "7e4e34b0533f446a939558f525e291a7",
+        "started": 1797859914.633915,
+        "ok": true,
+        "ttft_ms": 6255.967291072011,
+        "total_ms": 8077.509958064184,
+        "output_tokens": 52,
+        "error": null
+      },
+      {
+        "request_id": "ce95141c15454cba94bbe8804dc2537d",
+        "started": 1797859922.711461,
+        "ok": true,
+        "ttft_ms": 5316.875665914267,
+        "total_ms": 8272.29499979876,
+        "output_tokens": 83,
+        "error": null
+      },
+      {
+        "request_id": "38e8f86adcaa4bfbb685a1bfd2981eb5",
+        "started": 1797859930.983809,
+        "ok": true,
+        "ttft_ms": 2775.2308750059456,
+        "total_ms": 5960.611625108868,
+        "output_tokens": 84,
+        "error": null
+      },
+      {
+        "request_id": "088b6b19730d4e5488a771d3a219a7cf",
+        "started": 1797859936.944507,
+        "ok": true,
+        "ttft_ms": 822.2835001070052,
+        "total_ms": 5311.186417005956,
+        "output_tokens": 130,
+        "error": null
+      },
+      {
+        "request_id": "c7c8e115b47443538cf34f2f9bc00412",
+        "started": 1797859942.255734,
+        "ok": true,
+        "ttft_ms": 1020.7032079342753,
+        "total_ms": 5491.445916937664,
+        "output_tokens": 123,
+        "error": null
+      },
+      {
+        "request_id": "e08b788d1ee64c3b8ab424a4d8c68af2",
+        "started": 1797859947.7472289,
+        "ok": true,
+        "ttft_ms": 246.08449987135828,
+        "total_ms": 2900.2836670260876,
+        "output_tokens": 70,
+        "error": null
+      },
+      {
+        "request_id": "107828f326e24de29d486fb53aa8539b",
+        "started": 1797859950.6476202,
+        "ok": true,
+        "ttft_ms": 441.578458994627,
+        "total_ms": 2955.3681248798966,
+        "output_tokens": 73,
+        "error": null
+      },
+      {
+        "request_id": "0d701c9b73754c239b03905dcbf26ee7",
+        "started": 1797859953.6030772,
+        "ok": true,
+        "ttft_ms": 193.23529209941626,
+        "total_ms": 7025.717625161633,
+        "output_tokens": 187,
+        "error": null
+      },
+      {
+        "request_id": "44a598b31bff43ebb748faec25f36513",
+        "started": 1797859960.6288378,
+        "ok": true,
+        "ttft_ms": 353.6154590547085,
+        "total_ms": 6058.409875025973,
+        "output_tokens": 159,
+        "error": null
+      },
+      {
+        "request_id": "3ea5700acd554b3490d4f93c82bcd56f",
+        "started": 1797859966.687396,
+        "ok": true,
+        "ttft_ms": 233.7309999857098,
+        "total_ms": 3139.7942919284105,
+        "output_tokens": 85,
+        "error": null
+      },
+      {
+        "request_id": "7250596271724bccb8a8b17f4153ce66",
+        "started": 1797859969.827243,
+        "ok": true,
+        "ttft_ms": 439.4630000460893,
+        "total_ms": 2093.9977921079844,
+        "output_tokens": 48,
+        "error": null
+      },
+      {
+        "request_id": "9d731a36a4a0493b9a35325096352796",
+        "started": 1797859971.92143,
+        "ok": true,
+        "ttft_ms": 252.6378750335425,
+        "total_ms": 3048.043292015791,
+        "output_tokens": 83,
+        "error": null
+      },
+      {
+        "request_id": "185157a011c749fd9e7947e7b9d5aa1d",
+        "started": 1797859974.9695628,
+        "ok": true,
+        "ttft_ms": 311.58487498760223,
+        "total_ms": 2613.4801669977605,
+        "output_tokens": 67,
+        "error": null
+      },
+      {
+        "request_id": "bb38314a75bf45dfb50848bda68febf1",
+        "started": 1797859977.583602,
+        "ok": true,
+        "ttft_ms": 284.09525007009506,
+        "total_ms": 4362.235417123884,
+        "output_tokens": 120,
+        "error": null
+      },
+      {
+        "request_id": "794e84860f4f46caaa91a5b77b29bf22",
+        "started": 1797859981.945898,
+        "ok": true,
+        "ttft_ms": 250.13708299957216,
+        "total_ms": 7055.406416067854,
+        "output_tokens": 198,
+        "error": null
+      }
+    ]
+  }
+}

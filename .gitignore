@@ -19,3 +19,7 @@ wheels/
 
 # Local planning notes
 PLAN.md
+
+# SQLite WAL
+*.db-shm
+*.db-wal

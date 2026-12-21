@@ -1,0 +1,275 @@
+{
+  "summary": {
+    "kill_after_s": 25.05,
+    "requests_total": 20,
+    "affected_by_kill": 18,
+    "affected_ok": 0,
+    "in_flight_at_kill": 2,
+    "fallback_count": 0,
+    "detect_p50_ms": null,
+    "detect_p95_ms": null,
+    "switch_p50_ms": null,
+    "switch_p95_ms": null,
+    "ollama_failures_before_breaker_open": 3,
+    "breaker_open_after_kill_s": 0.7770769596099854
+  },
+  "requests": [
+    {
+      "start_s": -25.03,
+      "client_ok": true,
+      "client_error": null,
+      "served_provider": "ollama",
+      "error_class": null,
+      "attempts": [
+        "ollama:ok:6846.1"
+      ],
+      "ttft_ms": 5143.870124826208,
+      "total_ms": 6861.7
+    },
+    {
+      "start_s": -25.02,
+      "client_ok": true,
+      "client_error": null,
+      "served_provider": "ollama",
+      "error_class": null,
+      "attempts": [
+        "ollama:ok:15401.2"
+      ],
+      "ttft_ms": 12634.792041033506,
+      "total_ms": 15410.4
+    },
+    {
+      "start_s": -18.16,
+      "client_ok": false,
+      "client_error": "RemoteProtocolError: peer closed connection without sending complete message body (incomplete chunked read)",
+      "served_provider": "ollama",
+      "error_class": "server_disconnect",
+      "attempts": [
+        "ollama:server_disconnect:18154.8"
+      ],
+      "ttft_ms": 13925.00645807013,
+      "total_ms": 18175.2
+    },
+    {
+      "start_s": -9.61,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:connect_refused:9619.0",
+        "gemini:client_error:835.9"
+      ],
+      "ttft_ms": null,
+      "total_ms": 10472.6
+    },
+    {
+      "start_s": 0.01,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:connect_refused:8.8",
+        "gemini:client_error:735.4"
+      ],
+      "ttft_ms": null,
+      "total_ms": 765.0
+    },
+    {
+      "start_s": 0.78,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:breaker_open:0.0",
+        "gemini:client_error:491.4"
+      ],
+      "ttft_ms": null,
+      "total_ms": 498.7
+    },
+    {
+      "start_s": 0.87,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:breaker_open:0.0",
+        "gemini:client_error:479.7"
+      ],
+      "ttft_ms": null,
+      "total_ms": 484.9
+    },
+    {
+      "start_s": 1.28,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:breaker_open:0.0",
+        "gemini:client_error:298.2"
+      ],
+      "ttft_ms": null,
+      "total_ms": 309.4
+    },
+    {
+      "start_s": 1.35,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:breaker_open:0.0",
+        "gemini:client_error:348.3"
+      ],
+      "ttft_ms": null,
+      "total_ms": 352.8
+    },
+    {
+      "start_s": 1.59,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:breaker_open:0.0",
+        "gemini:client_error:358.0"
+      ],
+      "ttft_ms": null,
+      "total_ms": 364.4
+    },
+    {
+      "start_s": 1.7,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:breaker_open:0.0",
+        "gemini:client_error:360.0"
+      ],
+      "ttft_ms": null,
+      "total_ms": 365.9
+    },
+    {
+      "start_s": 1.95,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:breaker_open:0.0",
+        "gemini:client_error:461.5"
+      ],
+      "ttft_ms": null,
+      "total_ms": 470.6
+    },
+    {
+      "start_s": 2.07,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:breaker_open:0.0",
+        "gemini:client_error:459.1"
+      ],
+      "ttft_ms": null,
+      "total_ms": 467.8
+    },
+    {
+      "start_s": 2.42,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:breaker_open:0.0",
+        "gemini:client_error:383.9"
+      ],
+      "ttft_ms": null,
+      "total_ms": 392.6
+    },
+    {
+      "start_s": 2.54,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:breaker_open:0.0",
+        "gemini:client_error:384.4"
+      ],
+      "ttft_ms": null,
+      "total_ms": 392.5
+    },
+    {
+      "start_s": 2.81,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:breaker_open:0.0",
+        "gemini:client_error:349.1"
+      ],
+      "ttft_ms": null,
+      "total_ms": 357.3
+    },
+    {
+      "start_s": 2.93,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:breaker_open:0.0",
+        "gemini:client_error:346.2"
+      ],
+      "ttft_ms": null,
+      "total_ms": 355.0
+    },
+    {
+      "start_s": 3.17,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:breaker_open:0.0",
+        "gemini:client_error:337.0"
+      ],
+      "ttft_ms": null,
+      "total_ms": 346.1
+    },
+    {
+      "start_s": 3.28,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:breaker_open:0.0",
+        "gemini:client_error:346.6"
+      ],
+      "ttft_ms": null,
+      "total_ms": 354.3
+    },
+    {
+      "start_s": 3.52,
+      "client_ok": false,
+      "client_error": "http_400",
+      "served_provider": null,
+      "error_class": "client_error",
+      "attempts": [
+        "ollama:breaker_open:0.0",
+        "gemini:client_error:349.4"
+      ],
+      "ttft_ms": null,
+      "total_ms": 356.3
+    }
+  ]
+}

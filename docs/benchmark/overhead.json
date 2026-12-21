@@ -1,0 +1,62 @@
+{
+  "router_run1": {
+    "n": 50,
+    "ok": 50,
+    "ttft_p50_ms": 32.09883300587535,
+    "ttft_p95_ms": 38.35675003938377,
+    "total_p50_ms": 32.28441718965769,
+    "total_p95_ms": 38.84787508286536,
+    "output_tok_per_s_p50": 3857.2815576531025,
+    "queue_p50_ms": 0.0,
+    "queue_p95_ms": 0.0,
+    "served_by": {
+      "ollama": 50
+    },
+    "errors": [],
+    "llama_server_peak_rss_mb": 3966.3125
+  },
+  "direct_run1": {
+    "n": 50,
+    "ok": 50,
+    "ttft_p50_ms": 32.47333294712007,
+    "ttft_p95_ms": 41.25291691161692,
+    "total_p50_ms": 33.24720892123878,
+    "total_p95_ms": 41.65508411824703,
+    "output_tok_per_s_p50": 2919.3494158197996,
+    "queue_p50_ms": null,
+    "queue_p95_ms": null,
+    "served_by": {},
+    "errors": [],
+    "llama_server_peak_rss_mb": 3966.203125
+  },
+  "router_run2": {
+    "n": 50,
+    "ok": 50,
+    "ttft_p50_ms": 35.76875012367964,
+    "ttft_p95_ms": 49.817875027656555,
+    "total_p50_ms": 36.20408405549824,
+    "total_p95_ms": 50.288042053580284,
+    "output_tok_per_s_p50": 2824.188982094045,
+    "queue_p50_ms": 0.0,
+    "queue_p95_ms": 0.0,
+    "served_by": {
+      "ollama": 50
+    },
+    "errors": [],
+    "llama_server_peak_rss_mb": 3827.859375
+  },
+  "direct_run2": {
+    "n": 50,
+    "ok": 50,
+    "ttft_p50_ms": 36.75091709010303,
+    "ttft_p95_ms": 41.59300005994737,
+    "total_p50_ms": 37.358082830905914,
+    "total_p95_ms": 42.35008405521512,
+    "output_tok_per_s_p50": 1767.8276365219917,
+    "queue_p50_ms": null,
+    "queue_p95_ms": null,
+    "served_by": {},
+    "errors": [],
+    "llama_server_peak_rss_mb": 3817.625
+  }
+}
