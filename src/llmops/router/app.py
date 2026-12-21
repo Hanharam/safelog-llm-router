@@ -187,6 +187,22 @@ def create_app(
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
+    @app.get("/router/status")
+    async def router_status() -> dict[str, list[dict[str, Any]]]:
+        router: Router = app.state.router
+        return {
+            "routes": [
+                {
+                    "provider": r.provider.name,
+                    "model": r.model,
+                    "breaker": r.breaker.state,
+                    "in_use": r.in_use,
+                    "max_concurrency": r.max_concurrency,
+                }
+                for r in router.routes
+            ]
+        }
+
     @app.post("/api/chat")
     async def chat(request: Request) -> Response:
         t0 = time.perf_counter()

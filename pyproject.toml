@@ -18,6 +18,7 @@ dependencies = [
 
 [project.scripts]
 llmops = "llmops:main"
+llmops-mcp = "llmops.mcp_server.server:main"
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]

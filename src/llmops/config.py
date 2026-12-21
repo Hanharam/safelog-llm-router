@@ -26,4 +26,7 @@ class Settings(BaseSettings):
     gemini_json_schema: bool = True
 
     db_path: str = "data/llmops.db"
+    # MCP 서버가 읽는 곳. 로그는 `ollama serve >> 이 경로 2>&1`로 띄워야 남는다.
+    ollama_log_path: str = "~/.ollama/logs/server.log"
+    router_url: str = "http://127.0.0.1:8100"
     default_service_id: str = "team10"

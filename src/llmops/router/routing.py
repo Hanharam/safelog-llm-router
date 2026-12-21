@@ -34,6 +34,7 @@ class Route:
 
     def __post_init__(self) -> None:
         self.slots = asyncio.Semaphore(self.max_concurrency) if self.max_concurrency else None
+        self.in_use = 0  # 지금 이 후보로 나가 있는 요청 수. /router/status가 읽는다
 
     def supports(self, req: ChatRequest) -> bool:
         return (self.vision or not req.uses_images) and (
@@ -148,6 +149,7 @@ def _needs(req: ChatRequest) -> str:
 
 
 def _release(route: Route) -> None:
+    route.in_use -= 1
     if route.slots is not None:
         route.slots.release()
 
@@ -235,6 +237,7 @@ class Router:
     async def _acquire(self, route: Route, wait_forever: bool) -> tuple[bool, float]:
         """(자리를 얻었는지, 기다린 ms)."""
         if route.slots is None:
+            route.in_use += 1
             return True, 0.0
         t = time.perf_counter()
         # 마지막 후보는 넘길 곳이 없으니 대기 초과로 실패시키지 않는다.
@@ -244,4 +247,5 @@ class Router:
                 await route.slots.acquire()
         except TimeoutError:
             return False, _ms_since(t)
+        route.in_use += 1
         return True, _ms_since(t)

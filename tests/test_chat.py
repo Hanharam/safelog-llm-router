@@ -303,3 +303,49 @@ async def test_model_digest_treats_untagged_name_as_latest():
     await provider.refresh_digests()
     assert provider.model_digest("m") == provider.model_digest("m:latest") == "abc"
     await provider.aclose()
+
+
+def test_list_traces_filters_combine(store):
+    from llmops.store import Trace
+
+    rows = [
+        Trace("a", created_at=100, status="ok", served_provider="ollama", service_id="s1"),
+        Trace("b", created_at=200, status="error", served_provider="ollama", service_id="s1"),
+        Trace("c", created_at=300, status="ok", served_provider="gemini", service_id="s2"),
+    ]
+    for t in rows:
+        store.insert_trace(t)
+
+    def ids(**kw):
+        return [t["trace_id"] for t in store.list_traces(**kw)]
+
+    assert ids(since=150) == ["c", "b"]
+    assert ids(since=100, until=300) == ["b", "a"]
+    assert ids(status="ok", provider="ollama") == ["a"]
+    assert ids(service_id="s2") == ["c"]
+    assert ids(limit=None) == ["c", "b", "a"]
+
+
+def test_readonly_store_reads_router_writes_and_refuses_writes(tmp_path):
+    import sqlite3
+
+    from llmops.store import Trace
+
+    path = tmp_path / "t.db"
+    writer = TraceStore(path)
+    writer.insert_trace(Trace("x", status="ok"))
+    reader = TraceStore(path, readonly=True)
+    assert reader.get_trace("x")["status"] == "ok"
+    with pytest.raises(sqlite3.OperationalError):
+        reader.insert_trace(Trace("y"))
+    reader.close()
+    writer.close()
+
+
+def test_readonly_store_does_not_create_missing_db(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "missing.db"
+    with pytest.raises(sqlite3.OperationalError):
+        TraceStore(path, readonly=True)
+    assert not path.exists()

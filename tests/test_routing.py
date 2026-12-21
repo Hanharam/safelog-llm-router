@@ -255,3 +255,38 @@ async def test_disconnect_before_body_starts_releases_slot(store):
     assert t["status"] == "client_cancelled"
     assert local.closed_streams == 1
     assert route.slots.locked() is False
+
+
+# --- /router/status ---
+
+
+async def test_router_status_reports_open_breaker(store):
+    local = MockProvider("local", mode="connect_refused")
+    remote = MockProvider("remote")
+    routes = [Route(local, CircuitBreaker(failures=1)), Route(remote)]
+    async with client_for(routes, store) as c:
+        await c.post("/api/chat", json=REQ)
+        status = (await c.get("/router/status")).json()
+    by_provider = {r["provider"]: r for r in status["routes"]}
+    assert by_provider["local"]["breaker"] == "open"
+    assert by_provider["remote"]["breaker"] == "closed"
+
+
+async def test_router_status_counts_in_flight_until_stream_ends(store):
+    local = MockProvider("local", tokens=["a", "b", "c"], delay=0.1)
+    route = Route(local, max_concurrency=2)
+    async with client_for([route], store) as c:
+        task = asyncio.create_task(c.post("/api/chat", json=REQ))
+        await asyncio.sleep(0.05)
+        during = (await c.get("/router/status")).json()["routes"][0]["in_use"]
+        await task
+        after = (await c.get("/router/status")).json()["routes"][0]["in_use"]
+    assert (during, after) == (1, 0)
+
+
+async def test_in_flight_returns_to_zero_after_fallback(store):
+    local = MockProvider("local", mode="connect_refused")
+    routes = [Route(local, max_concurrency=1), Route(MockProvider("remote"))]
+    async with client_for(routes, store) as c:
+        await c.post("/api/chat", json=REQ)
+    assert [r.in_use for r in routes] == [0, 0]

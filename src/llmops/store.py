@@ -98,8 +98,14 @@ class Trace:
 
 
 class TraceStore:
-    def __init__(self, path: str | Path):
+    def __init__(self, path: str | Path, readonly: bool = False):
         self.path = str(path)
+        if readonly:
+            # MCP 서버용. 파일이 없으면 만들지 않고 sqlite3.OperationalError를 낸다.
+            uri = f"{Path(self.path).absolute().as_uri()}?mode=ro"
+            self._conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
+            self._conn.row_factory = sqlite3.Row
+            return
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         # 쓰기는 한 프로세스(라우터)뿐이고 건당 1ms 미만이라 연결 하나를 공유한다.
@@ -119,9 +125,31 @@ class TraceStore:
         r = cur.fetchone()
         return _decode(r) if r else None
 
-    def list_traces(self, limit: int = 50) -> list[dict[str, Any]]:
-        cur = self._conn.execute("SELECT * FROM traces ORDER BY created_at DESC LIMIT ?", (limit,))
-        return [_decode(r) for r in cur.fetchall()]
+    def list_traces(
+        self,
+        limit: int | None = 50,
+        since: float | None = None,
+        until: float | None = None,
+        status: str | None = None,
+        provider: str | None = None,
+        service_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """최근 것부터. 조건은 모두 AND, provider는 실제로 응답한 provider(served_provider)."""
+        filters = {
+            "created_at >= ?": since,
+            "created_at < ?": until,
+            "status = ?": status,
+            "served_provider = ?": provider,
+            "service_id = ?": service_id,
+        }
+        used = [(cond, v) for cond, v in filters.items() if v is not None]
+        where = " AND ".join(cond for cond, _ in used) or "1"
+        params: list[Any] = [v for _, v in used]
+        sql = f"SELECT * FROM traces WHERE {where} ORDER BY created_at DESC"
+        if limit is not None:
+            sql += " LIMIT ?"
+            params.append(limit)
+        return [_decode(r) for r in self._conn.execute(sql, params).fetchall()]
 
     def close(self) -> None:
         self._conn.close()
