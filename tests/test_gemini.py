@@ -70,8 +70,10 @@ class Upstream:
             raise r
         return r
 
-    def provider(self) -> GeminiProvider:
-        return GeminiProvider("k", retry_delays=(0.0, 0.0), transport=httpx.MockTransport(self))
+    def provider(self, penalty: bool = True) -> GeminiProvider:
+        return GeminiProvider(
+            "k", retry_delays=(0.0, 0.0), transport=httpx.MockTransport(self), penalty=penalty
+        )
 
 
 async def collect(provider: GeminiProvider, req: dict = REQ) -> list:
@@ -163,6 +165,18 @@ async def test_stream_converts_sse_to_chunks():
     assert r.url.params["alt"] == "sse"
     assert r.headers["x-goog-api-key"] == "k"
     assert json.loads(r.content) == to_gemini_request(ChatRequest.model_validate(REQ))
+
+
+async def test_penalty_dropped_when_model_lacks_it():
+    # Team10 사진 묘사 요청은 presence_penalty를 보낸다. 지원하지 않는 모델에 그대로 보내면 400이라
+    # 폴백이 전부 실패했다.
+    opts = {**REQ["options"], "presence_penalty": 1.5, "frequency_penalty": 0.5}
+    up = Upstream(ok_response(final_event("{}")))
+    await collect(up.provider(penalty=False), {**REQ, "options": opts})
+
+    cfg = json.loads(up.requests[0].content)["generationConfig"]
+    assert "presencePenalty" not in cfg and "frequencyPenalty" not in cfg
+    assert cfg["temperature"] == 0.2 and cfg["topP"] == 0.9
 
 
 async def test_thought_parts_become_thinking():

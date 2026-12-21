@@ -40,6 +40,8 @@ _OPTIONS = {
     "frequency_penalty": "frequencyPenalty",
 }
 
+_PENALTIES = {"presence_penalty", "frequency_penalty"}
+
 _ROLES = {"user": "user", "assistant": "model"}
 
 
@@ -101,7 +103,9 @@ def image_mime(b64: str) -> str:
     return "image/jpeg"
 
 
-def to_gemini_request(req: ChatRequest) -> dict[str, Any]:
+def to_gemini_request(req: ChatRequest, penalty: bool = True) -> dict[str, Any]:
+    """penalty=False면 presence·frequency penalty를 뺀다. 지원하지 않는 모델은 요청 전체를 400으로
+    거절하는데, penalty는 샘플링 힌트라 빼고 보내도 응답 형식이 바뀌지 않는다."""
     system: list[str] = []
     contents: list[dict[str, Any]] = []
     for m in req.messages:
@@ -124,7 +128,7 @@ def to_gemini_request(req: ChatRequest) -> dict[str, Any]:
     config: dict[str, Any] = {}
     opts = req.options or {}
     for src, dst in _OPTIONS.items():
-        if opts.get(src) is not None:
+        if opts.get(src) is not None and (penalty or src not in _PENALTIES):
             config[dst] = opts[src]
     # Ollama는 0 이하를 "제한 없음"으로 쓴다.
     if (n := opts.get("num_predict")) is not None and n > 0:
@@ -232,6 +236,7 @@ class GeminiProvider:
         read_timeout: float = 300.0,
         retry_delays: tuple[float, ...] = (0.5, 1.0),
         transport: httpx.AsyncBaseTransport | None = None,
+        penalty: bool = True,
     ):
         timeout = httpx.Timeout(read_timeout, connect=connect_timeout)
         self.client = httpx.AsyncClient(
@@ -241,9 +246,10 @@ class GeminiProvider:
             transport=transport,
         )
         self.retry_delays = retry_delays
+        self.penalty = penalty
 
     async def stream_chat(self, req: ChatRequest) -> AsyncGenerator[Chunk, None]:
-        body = to_gemini_request(req)
+        body = to_gemini_request(req, self.penalty)
         path = f"/models/{req.model}:streamGenerateContent"
         try:
             for delay in (*self.retry_delays, None):

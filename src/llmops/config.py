@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     # 모델 능력. 처리하지 못하는 기능을 쓰는 요청은 이 후보로 보내지 않는다.
     gemini_vision: bool = True
     gemini_json_schema: bool = True
+    # presence·frequency penalty. 확인한 Flash 모델은 지원하지 않고 요청 전체를 400으로 거절해서 기본은 끈다.
+    gemini_penalty: bool = False
 
     db_path: str = "data/llmops.db"
     # MCP 서버가 읽는 곳. 로그는 `ollama serve >> 이 경로 2>&1`로 띄워야 남는다.

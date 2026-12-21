@@ -138,6 +138,7 @@ def default_routes(settings: Settings, ollama: OllamaProvider) -> list[Route]:
             settings.gemini_api_key.get_secret_value(),
             connect_timeout=settings.connect_timeout,
             read_timeout=settings.read_timeout,
+            penalty=settings.gemini_penalty,
         )
         routes.append(
             Route(
