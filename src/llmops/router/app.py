@@ -29,7 +29,14 @@ from starlette.types import Receive, Scope, Send
 from ..config import Settings
 from ..store import Trace, TraceStore
 from .breaker import CircuitBreaker
-from .providers import ChatRequest, Chunk, GeminiProvider, OllamaProvider, ProviderError
+from .providers import (
+    ChatRequest,
+    Chunk,
+    ClovaProvider,
+    GeminiProvider,
+    OllamaProvider,
+    ProviderError,
+)
 from .routing import Route, Routed, RouteFailed, RouteLog, Router
 
 NDJSON = "application/x-ndjson"
@@ -118,7 +125,7 @@ def _status_code(err: ProviderError) -> int:
 
 
 def default_routes(settings: Settings, ollama: OllamaProvider) -> list[Route]:
-    """Ollama를 먼저, 키가 있으면 Gemini를 다음 후보로 둔다."""
+    """Ollama를 먼저, 키가 있으면 Gemini, CLOVA 이미지 모델, CLOVA 추론 모델 순서로 뒤에 둔다."""
 
     def breaker() -> CircuitBreaker:
         return CircuitBreaker(settings.breaker_failures, settings.breaker_cooldown)
@@ -149,6 +156,32 @@ def default_routes(settings: Settings, ollama: OllamaProvider) -> list[Route]:
                 json_schema=settings.gemini_json_schema,
             )
         )
+    if settings.clova_api_key is not None:
+        models = [(settings.clova_vision_model, False), (settings.clova_reasoning_model, True)]
+        if not any(model for model, _ in models):
+            raise ValueError(
+                "LLMOPS_CLOVA_VISION_MODEL or LLMOPS_CLOVA_REASONING_MODEL is required"
+                " with LLMOPS_CLOVA_API_KEY"
+            )
+        for model, reasoning in models:
+            if not model:
+                continue
+            clova = ClovaProvider(
+                settings.clova_api_key.get_secret_value(),
+                name=f"clova/{model}",
+                reasoning=reasoning,
+                connect_timeout=settings.connect_timeout,
+                read_timeout=settings.read_timeout,
+            )
+            routes.append(
+                Route(
+                    clova,
+                    breaker(),
+                    model=model,
+                    vision=not reasoning,
+                    json_schema=reasoning,
+                )
+            )
     return routes
 
 

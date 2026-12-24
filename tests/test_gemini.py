@@ -360,13 +360,18 @@ async def test_unsupported_does_not_hide_earlier_failure(store):
 async def test_gemini_route_only_with_api_key():
     ollama = OllamaProvider()
     try:
-        without = default_routes(Settings(gemini_api_key=None), ollama)
-        with_key = default_routes(Settings(gemini_api_key="k", gemini_model="gemini-x"), ollama)
+        # .env에 CLOVA 키가 있어도 결과가 같도록 끈다.
+        without = default_routes(Settings(gemini_api_key=None, clova_api_key=None), ollama)
+        with_key = default_routes(
+            Settings(gemini_api_key="k", gemini_model="gemini-x", clova_api_key=None), ollama
+        )
         assert [r.provider.name for r in without] == ["ollama"]
         assert [r.provider.name for r in with_key] == ["ollama", "gemini"]
         assert with_key[1].model == "gemini-x"
         with pytest.raises(ValueError):
-            default_routes(Settings(gemini_api_key="k", gemini_model=None), ollama)
+            default_routes(
+                Settings(gemini_api_key="k", gemini_model=None, clova_api_key=None), ollama
+            )
     finally:
         for r in with_key:
             await r.provider.aclose()

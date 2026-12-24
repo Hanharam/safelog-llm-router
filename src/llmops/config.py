@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     # presence·frequency penalty. 확인한 Flash 모델은 지원하지 않고 요청 전체를 400으로 거절해서 기본은 끈다.
     gemini_penalty: bool = False
 
+    # 폴백 CLOVA Studio. 키를 주면 아래 모델 중 하나 이상도 준다. 모델마다 받는 입력이 달라 후보를 따로 둔다.
+    clova_api_key: SecretStr | None = None
+    # 이미지를 받고 JSON 스키마는 받지 않는 모델 (HCX-005)
+    clova_vision_model: str | None = None
+    # JSON 스키마를 받고 이미지는 받지 않는 추론 모델 (HCX-007)
+    clova_reasoning_model: str | None = None
+
     db_path: str = "data/llmops.db"
     # MCP 서버가 읽는 곳. 로그는 `ollama serve >> 이 경로 2>&1`로 띄워야 남는다.
     ollama_log_path: str = "~/.ollama/logs/server.log"

@@ -1,6 +1,6 @@
 # llm-ops-lab
 
-로컬 VLM(Ollama)과 외부 모델(Gemini) 앞에 두는 LLM 라우터와, 라우터가 남긴 호출 기록·Ollama 로그·프로세스 상태를
+로컬 VLM(Ollama)과 외부 모델(Gemini, CLOVA Studio) 앞에 두는 LLM 라우터와, 라우터가 남긴 호출 기록·Ollama 로그·프로세스 상태를
 조회하는 관측용 MCP 서버.
 
 > 상태: 라우터(`/api/chat` 중계, 폴백, 서킷 브레이커, trace 기록)와 관측 MCP 서버(도구 5개)가 동작하고,
@@ -43,11 +43,13 @@ flowchart LR
 
     ollama["Ollama<br/>(1순위)"]
     gemini["Gemini<br/>(폴백)"]
+    clova["CLOVA Studio<br/>(폴백)"]
     log[/"Ollama 로그"/]
 
     client -- "OLLAMA_HOST<br/>/api/chat" --> router
     router --> ollama
     router -. "첫 조각 전 실패 시" .-> gemini
+    router -. "Gemini도 실패 시" .-> clova
     router -- "trace 쓰기" --> db
 
     agent -- "MCP (stdio)" --> mcp
@@ -64,7 +66,7 @@ flowchart LR
 | [`src/llmops/mcp_server/`](src/llmops/mcp_server/README.md) | 읽기 전용 관측 도구, 메트릭 집계, Ollama 로그 파싱, 장애 근거 묶음 |
 | `src/llmops/store.py` | trace 저장소(SQLite). 라우터가 쓰고 MCP 서버가 읽는다 |
 | `src/llmops/config.py` | 설정. `LLMOPS_` 접두사 환경변수 또는 `.env` |
-| `tests/` | 라우팅·중계·Gemini 변환·MCP 도구 동작 테스트 |
+| `tests/` | 라우팅·중계·Gemini·CLOVA 변환·MCP 도구 동작 테스트 |
 
 ## 실행
 
@@ -88,6 +90,9 @@ Ollama 로그는 위처럼 파일로 리다이렉트해야 MCP 서버가 읽을 
 | `LLMOPS_OLLAMA_MAX_CONCURRENCY` | `1` | Ollama 동시 요청 수 |
 | `LLMOPS_GEMINI_API_KEY` | 없음 | 설정하면 Gemini를 폴백 후보로 추가한다 |
 | `LLMOPS_GEMINI_MODEL` | 없음 | 키를 설정하면 함께 필요하다 |
+| `LLMOPS_CLOVA_API_KEY` | 없음 | 설정하면 CLOVA Studio를 Gemini 다음 폴백 후보로 추가한다 |
+| `LLMOPS_CLOVA_VISION_MODEL` | 없음 | 이미지를 받는 모델(HCX-005). 키를 설정하면 이것과 아래 중 하나 이상 필요하다 |
+| `LLMOPS_CLOVA_REASONING_MODEL` | 없음 | JSON 스키마를 받는 추론 모델(HCX-007) |
 | `LLMOPS_DB_PATH` | `data/llmops.db` | trace DB |
 | `LLMOPS_DEFAULT_SERVICE_ID` | `team10` | `X-Service-Id` 헤더가 없을 때의 서비스 이름 |
 | `LLMOPS_OLLAMA_LOG_PATH` | `~/.ollama/logs/server.log` | MCP 서버가 읽는 Ollama 로그 |
