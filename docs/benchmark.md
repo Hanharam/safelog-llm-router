@@ -14,7 +14,7 @@
 
 ### 요청
 
-Team10 백엔드의 1단계(사진 묘사) 요청을 백엔드 코드로 그대로 만들었다. 시스템 프롬프트, 1024px로 줄인
+SafeLog 백엔드의 1단계(사진 묘사) 요청을 백엔드 코드로 그대로 만들었다. 시스템 프롬프트, 1024px로 줄인
 시드 사진 1장(Pexels 라이선스), JSON 스키마(`format`), `temperature 0.2`, `num_ctx 8192`, `num_predict 600`,
 `presence_penalty 1.5`. 시드 사진 5장을 차례로 돌려 쓴다. 같은 요청을 반복하면 Ollama 프롬프트 캐시가 적중해
 실제보다 빨라지기 때문이다.
@@ -46,7 +46,7 @@ Team10 백엔드의 1단계(사진 묘사) 요청을 백엔드 코드로 그대�
 | 1회 | 32.3ms | 33.2ms | 38.8ms | 41.7ms |
 | 2회 | 36.2ms | 37.4ms | 50.3ms | 42.4ms |
 
-p50 차이는 1ms 이내이고 방향도 일정하지 않아 측정 잡음과 구분되지 않는다. 트레이스 기록(SQLite 동기 쓰기)을
+p50 차이는 약 1ms이고 방향도 일정하지 않아 측정 잡음과 구분되지 않는다. 트레이스 기록(SQLite 동기 쓰기)을
 포함한 라우터 비용은 로컬 VLM 추론 시간(초 단위)에 비해 무시할 수 있다.
 
 ## 3. 장애 주입
@@ -54,7 +54,7 @@ p50 차이는 1ms 이내이고 방향도 일정하지 않아 측정 잡음과 �
 별도로 띄운 `ollama serve`(:11500) 앞에 라우터를 두고, 동시성 2로 요청을 보내다 25초에 `ollama serve`와
 자식 프로세스(llama-server)를 SIGKILL로 종료했다. 커널 OOM killer와 같은 신호다.
 
-### 결과 (#25 수정 후)
+### 결과 (penalty 옵션 수정 후)
 
 | 항목 | 값 |
 |---|---|
@@ -74,10 +74,10 @@ Gemini로 넘어갔고, 다른 하나는 라우터 대기열에 있다가 차례
 ### 수정 전에 발견한 문제
 
 같은 측정을 처음 돌렸을 때는 종료 영향을 받은 18건이 **모두 실패**했다. Gemini가 매번 HTTP 400
-`Penalty is not enabled for this model`을 돌려줬다. Team10 1단계 요청의 `presence_penalty`를 라우터가
+`Penalty is not enabled for this model`을 돌려줬다. SafeLog 1단계 요청의 `presence_penalty`를 라우터가
 Gemini `presencePenalty`로 옮겼는데, 확인한 Flash 모델은 penalty를 지원하지 않는다. 텍스트만 보낸 스모크
 테스트에서는 드러나지 않았고, 실제 서비스 요청으로 장애를 주입해서 찾았다. 모델 능력 설정
-`LLMOPS_GEMINI_PENALTY`(기본 false)를 추가해 고쳤다(#25). 원본은 `docs/benchmark/failover_before_fix.json`.
+`LLMOPS_GEMINI_PENALTY`(기본 false)를 추가해 고쳤다. 원본은 `docs/benchmark/failover_before_fix.json`.
 
 ### 무료 티어 한도
 

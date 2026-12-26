@@ -217,7 +217,7 @@ async def test_cancelled_stream_releases_slot(store):
     assert statuses == ["client_cancelled", "ok"]
 
 
-# --- 회귀 테스트 (PR #13 리뷰) ---
+# --- 회귀 테스트 ---
 
 
 async def test_disconnect_before_body_starts_releases_slot(store):

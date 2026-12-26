@@ -17,9 +17,6 @@ wheels/
 # Claude Code personal settings
 .claude/settings.local.json
 
-# Local planning notes
-PLAN.md
-
 # SQLite WAL
 *.db-shm
 *.db-wal

@@ -201,7 +201,7 @@ async def test_passthrough_without_ollama_is_404(store):
         assert (await c.get("/api/tags")).status_code == 404
 
 
-# --- 회귀 테스트 (PR #4 리뷰) ---
+# --- 회귀 테스트 ---
 
 
 @pytest.mark.parametrize(

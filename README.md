@@ -1,4 +1,4 @@
-# llm-ops-lab
+# safelog-llm-router
 
 로컬 VLM(Ollama)과 외부 모델(Gemini, CLOVA Studio) 앞에 두는 LLM 라우터와, 라우터가 남긴 호출 기록·Ollama 로그·프로세스 상태를
 조회하는 관측용 MCP 서버.
@@ -8,7 +8,7 @@
 
 ## 배경
 
-대상 서비스(Team10 산업안전 제보 서비스)는 제보 사진을 로컬 VLM(`qwen3-vl:4b-instruct`, Ollama)에 보내
+대상 서비스 SafeLog(AI-P Team10의 산업안전 제보 서비스)는 제보 사진을 로컬 VLM(`qwen3-vl:4b-instruct`, Ollama)에 보내
 보고서를 생성한다. 2026-12-11 RAM 7.8GiB 머신에서 llama-server의 프롬프트 캐시가 상한(기본 8GB) 없이 누적되어
 커널 OOM killer가 프로세스를 종료했고, 보고서 생성이 연속으로 실패했다.
 
@@ -32,10 +32,10 @@
 
 ```mermaid
 flowchart LR
-    client["클라이언트<br/>(Team10 백엔드)"]
+    client["클라이언트<br/>(SafeLog 백엔드)"]
     agent["에이전트<br/>(Claude Code)"]
 
-    subgraph llmops["llm-ops-lab"]
+    subgraph llmops["safelog-llm-router"]
         router["라우터<br/>llmops :8100"]
         db[("SQLite<br/>trace DB")]
         mcp["관측 MCP 서버<br/>llmops-mcp"]
@@ -79,7 +79,7 @@ uv run pytest
 
 Ollama 로그는 위처럼 파일로 리다이렉트해야 MCP 서버가 읽을 수 있다.
 
-클라이언트는 `OLLAMA_HOST`를 라우터 주소로 바꾼다. Team10 백엔드(Docker)에서는
+클라이언트는 `OLLAMA_HOST`를 라우터 주소로 바꾼다. SafeLog 백엔드(Docker)에서는
 `OLLAMA_HOST=http://host.docker.internal:8100`이다.
 
 ### 설정
@@ -107,17 +107,17 @@ claude mcp add llm-ops -- uv run --directory "$PWD" llmops-mcp
 
 ## 측정
 
-Apple M4·16GB Mac에서 Team10 1단계 요청(사진 1장 + JSON 스키마)으로 측정했다. 조건과 원본은
+Apple M4·16GB Mac에서 SafeLog 1단계 요청(사진 1장 + JSON 스키마)으로 측정했다. 조건과 원본은
 [`docs/benchmark.md`](docs/benchmark.md)에 있다.
 
 - **장애 주입**: 요청을 보내는 중에 `ollama serve`를 SIGKILL로 종료했다. 영향을 받은 11건이 모두 Gemini 폴백으로
   성공했다. 종료 약 2초 뒤 브레이커가 열렸고, 그 뒤 요청은 Ollama에 연결을 시도하지 않고 바로 Gemini로 갔다.
 - **동시성**: 클라이언트 동시성을 1에서 4로 올려도 llama-server 최대 RSS는 5.3GB로 그대로였다. 늘어난 부하는
-  메모리 대신 라우터 대기 시간(c=4에서 p95 26.9초)으로 나타났다. 측정 머신은 Team10 서버(8GB)보다 메모리가
+  메모리 대신 라우터 대기 시간(c=4에서 p95 26.9초)으로 나타났다. 측정 머신은 SafeLog 서버(8GB)보다 메모리가
   넉넉해서 OOM이 아니라 RSS가 늘지 않는 것으로 제한의 효과를 확인했다.
-- **라우터 오버헤드**: 짧은 요청에서 라우터 경유와 직접 연결의 p50 차이가 1ms 이내였고, 측정 잡음과 구분되지 않았다.
+- **라우터 오버헤드**: 짧은 요청에서 라우터 경유와 직접 연결의 p50 차이가 약 1ms였고, 측정 잡음과 구분되지 않았다.
 - **측정으로 찾은 버그**: 같은 장애 주입을 처음 돌렸을 때는 폴백 18건이 모두 실패했다. 확인한 Gemini Flash 모델이
-  `presence_penalty`를 지원하지 않았기 때문이다(#25). 텍스트만 보낸 스모크 테스트에서는 드러나지 않았다.
+  `presence_penalty`를 지원하지 않았기 때문이다. 텍스트만 보낸 스모크 테스트에서는 드러나지 않았다.
 
 ## 설계 결정
 
@@ -136,14 +136,14 @@ Apple M4·16GB Mac에서 Team10 1단계 요청(사진 1장 + JSON 스키마)으�
 라우터 계층(폴백, 쿨다운, 로깅 필드)은 LiteLLM(커밋 `57d96b4009`)의 코드를 읽고 참고했다. 배포 형태와 요청이
 달라서 다르게 정한 지점이 있다.
 
-| 항목 | LiteLLM | llm-ops-lab | 이유 |
+| 항목 | LiteLLM | safelog-llm-router | 이유 |
 |---|---|---|---|
 | 연결 오류 | `_is_cooldown_required`가 예외 문자열에 `APIConnectionError`가 있으면 쿨다운하지 않는다 | `connect_refused`, `connect_timeout`을 브레이커 실패로 센다 | 로컬 deployment가 하나뿐이고, OOM으로 프로세스가 죽으면 가장 먼저 연결 거부가 나타난다 |
 | 스트림 도중 실패 | `MidStreamFallbackError`가 생성된 내용(`generated_content`)을 다음 모델에 넘겨 이어 쓰게 한다 | 첫 조각 전 실패만 폴백하고, 이후 실패는 스트림 안 `error`로 끝낸다 | 응답이 JSON 스키마를 따라야 하고, 다른 모델이 이어 쓰면 사진을 다시 해석한다 |
 | 4xx | 429와 401·402·404·408은 쿨다운하고 나머지 4xx는 하지 않는다 | 429는 브레이커에 센다. 그 밖의 4xx는 `client_error`로 세지 않되, Gemini 키 오류(401·403, `API_KEY_INVALID`)는 우리 설정 문제라 센다 | 요청 잘못과 provider 설정 잘못을 나눈다 |
 | 클라이언트 프로토콜 | OpenAI 형식 프록시 | Ollama `/api/chat` | 대상 서비스가 Ollama 클라이언트를 쓴다 |
 
-LiteLLM을 쓰지 않은 이유는 구현 경험과 Team10 무수정 연동이 목적이었기 때문이다. 실무라면 필수 기능, 비용 추적,
+LiteLLM을 쓰지 않은 이유는 구현 경험과 SafeLog 무수정 연동이 목적이었기 때문이다. 실무라면 필수 기능, 비용 추적,
 프로토콜 범위를 기준으로 LiteLLM을 먼저 평가하고, 마이그레이션을 막는 기능이 빠져 있을 때 직접 만드는 쪽을 택한다.
 
 ### 저장소는 SQLite

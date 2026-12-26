@@ -168,7 +168,7 @@ async def test_stream_converts_sse_to_chunks():
 
 
 async def test_penalty_dropped_when_model_lacks_it():
-    # Team10 사진 묘사 요청은 presence_penalty를 보낸다. 지원하지 않는 모델에 그대로 보내면 400이라
+    # SafeLog 사진 묘사 요청은 presence_penalty를 보낸다. 지원하지 않는 모델에 그대로 보내면 400이라
     # 폴백이 전부 실패했다.
     opts = {**REQ["options"], "presence_penalty": 1.5, "frequency_penalty": 0.5}
     up = Upstream(ok_response(final_event("{}")))
